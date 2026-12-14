@@ -8,6 +8,9 @@ import math
 import numpy as np
 from tabulate import tabulate
 
+ # for the bin_cuttoff()
+from bisect import bisect_right
+
 
 def euclidean_distance(left, right):
     """Return the Euclidean distance between equal  length numeric vectors."""
@@ -298,3 +301,25 @@ def unnormalize_column(col,min_val= None, max_val=None):
         new_col += [new_val]
     return new_col
 
+## back to toms utils
+def discretize_values(value, cutoffs):
+    if value is None or value == "":
+        return "missing"
+
+    value = float(value)
+    if math.isnan(value):
+        return "missing"
+
+    if len(cutoffs) < 2:
+        raise ValueError("Provide at least two cutoff points.")
+
+    if cutoffs[0] == cutoffs[-1]:
+        return "bin_0"
+
+    # finds where the value belongs amound the boundaries, 
+    # first line gives bin index, second keeps it within boundaris
+
+    bin_index = bisect_right(cutoffs, value) - 1
+    bin_index = max(0, min(bin_index, len(cutoffs) - 2))
+
+    return f"bin_{bin_index}"
