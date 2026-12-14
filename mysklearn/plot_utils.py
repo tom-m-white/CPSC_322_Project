@@ -7,7 +7,7 @@ Description: labeled matplot lib plots
 import matplotlib.pyplot as plt
 
 
-def frequency_diagram(labels, frequencies, title, xlabel):
+def frequency_diagram(labels, frequencies, title, xlabel,ylabel):
     """Display a basic bar chart showing the count for each category
 
     Args:
@@ -22,12 +22,12 @@ def frequency_diagram(labels, frequencies, title, xlabel):
     plt.xticks(positions, labels, rotation=35)
     plt.title(title)
     plt.xlabel(xlabel)
-    plt.ylabel("Number of cars")
+    plt.ylabel(ylabel)
     plt.tight_layout()
     plt.show()
 
 
-def histogram(values, title, xlabel):
+def histogram(values, title, xlabel,ylabel ):
     """Display a histogram with matplotlib's default of ten equal-width bins.
 
     Args:
@@ -39,7 +39,7 @@ def histogram(values, title, xlabel):
     plt.hist(values, color="steelblue", edgecolor="white")
     plt.title(title)
     plt.xlabel(xlabel)
-    plt.ylabel("Number of cars")
+    plt.ylabel(ylabel)
     plt.grid(axis="y", alpha=0.25)
     plt.tight_layout()
     plt.show()
