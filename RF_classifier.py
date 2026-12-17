@@ -23,7 +23,7 @@ class MyDecisionTreeClassifier:
         self.X_train = None
         self.y_train = None
         self.tree = None
-        self.thresholds = []
+        self.thresholds = {}
         if random_state is not None:
             self.random_state = random_state
         if random_state == None:
@@ -54,7 +54,8 @@ class MyDecisionTreeClassifier:
             Store the tree in the tree attribute.
             Use attribute indexes to construct default attribute names (e.g. "att0", "att1", ...).
         """
-        
+        self.thresholds = {}
+        self.node_count = 0
         header = [f"att{i}" for i in range(len(X_train[0]))]
         available_attributes = header.copy()
         self.X_train = X_train
@@ -262,7 +263,7 @@ class MyDecisionTreeClassifier:
         split_attribute, threshold = self.select_attribute(current_instances, available_attributes,header)
         # print("splitting on:", split_attribute)
         available_attributes.remove(split_attribute) # can't split on this attribute again in this subtree
-        self.thresholds += [threshold]
+        self.thresholds[split_attribute] = threshold
         tree = ["Attribute", split_attribute]
 
         # group data by attribute domains (creates pairwise disjoint partitions)
@@ -319,21 +320,26 @@ class MyDecisionTreeClassifier:
         attribute_name = tree[1]
         attribute_index = header.index(attribute_name)
         instance_value = instance[attribute_index]
+        threshold = self.thresholds[attribute_name]
         # Look for the matching value node
-        for values in tree[2:]:
-            value = values[1]
-            subtree = values[2]
-            if instance_value == value:
-                new_train_instances = [row for row in train_instances if row[attribute_index] == value]
-                return self.tdidt_predict(subtree, instance, header, new_train_instances)
-        
+        if threshold is not None:
+            if instance_value <= threshold:
+                branch = tree[2]  # <= branch
+                new_train_instances = [row for row in train_instances if row[attribute_index] <= threshold]
+            else:
+                branch = tree[3]  # > branch
+                new_train_instances = [row for row in train_instances if row[attribute_index] > threshold]
 
-        # for values in tree[2:]:
-        #     value = values[1]
-        #     subtree = values[2]
+            return self.tdidt_predict(branch[2], instance, header, new_train_instances)
+        else:
 
-        #     if instance_value == value:
-        #         return self.tdidt_predict(subtree, instance, header,train_instances)
+            for values in tree[2:]:
+                value = values[1]
+                subtree = values[2]
+                if instance_value == value:
+                    new_train_instances = [row for row in train_instances if row[attribute_index] == value]
+                    return self.tdidt_predict(subtree, instance, header, new_train_instances)
+            
         return self.majority_vote(train_instances)
 
     def majority_vote(self,current_instances):
@@ -490,11 +496,9 @@ class MyRandomForestClassifier:
                 votes.append(tree.predict([instance])[0])
 
             frequencies = {}
-            for vote in votes:
-                if vote not in frequencies:
-                    frequencies[vote] = 0
-                frequencies[vote] += 1
+            for label in self.classes_:
+                frequencies[label] = votes.count(label)
 
-            predictions.append(max(frequencies, key=frequencies.get))
+            predictions.append(max(self.classes_, key=lambda label: frequencies[label]))
 
         return predictions
