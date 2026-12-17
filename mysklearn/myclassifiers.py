@@ -4,15 +4,19 @@ Course: CPSC 322, PA #6
 Date: 2026-12-8
 """
 from collections import Counter
-import math
-
-from mysklearn import myutils
-from mysklearn.mysimplelinearregressor import MySimpleLinearRegressor
-
 from itertools import count
 import json
+import math
+from numbers import Integral
 from pathlib import Path
+from random import Random
 import subprocess
+
+import numpy as np
+
+from mysklearn import myevaluation, myutils
+from mysklearn.mysimplelinearregressor import MySimpleLinearRegressor
+
 
 class MySimpleLinearRegressionClassifier:
     """Represents a simple linear regression classifier that discretizes
@@ -355,7 +359,8 @@ def _select_split(rows, columns):
     return best_column, best_partitions
 
 
-def _tdidt(rows, columns, domains, parent_size, majorities, path=()):
+def _tdidt(rows, columns, domains, parent_size, majorities, path=(),
+           max_features=None, rng=None):
     """Induce a subtree and record each internal node's majority label."""
     label_counts = Counter(row[-1] for row in rows)
     majority = min(label_counts, key=lambda label: (-label_counts[label], str(label)))
@@ -363,7 +368,10 @@ def _tdidt(rows, columns, domains, parent_size, majorities, path=()):
     if len(label_counts) == 1 or not columns:
         return leaf
 
-    column, partitions = _select_split(rows, columns)
+    candidates = columns
+    if max_features is not None and max_features < len(columns):
+        candidates = sorted(rng.sample(columns, max_features))
+    column, partitions = _select_split(rows, candidates)
     # Follow the course's backtracking rule when the chosen split has an empty branch.
     if len(partitions) != len(domains[column]):
         return leaf
@@ -373,7 +381,8 @@ def _tdidt(rows, columns, domains, parent_size, majorities, path=()):
     remaining = [index for index in columns if index != column]
     for value in domains[column]:
         child = _tdidt(
-            partitions[value], remaining, domains, len(rows), majorities, path + (value,)
+            partitions[value], remaining, domains, len(rows), majorities,
+            path + (value,), max_features, rng,
         )
         node.append(["Value", value, child])
     return node
@@ -428,8 +437,15 @@ class MyDecisionTreeClassifier:
         the course's Decision Trees Implementation and Attribute Selection notes.
     """
 
-    def __init__(self):
-        """Initialize an unfitted decision tree."""
+    def __init__(self, *, max_features=None, random_state=None):
+        """Initialize a tree, optionally drawing feature candidates at each split."""
+        if max_features is not None and (
+            not isinstance(max_features, Integral) or isinstance(max_features, bool)
+            or max_features < 1
+        ):
+            raise ValueError("max_features must be a positive integer or None.")
+        self.max_features = max_features
+        self.random_state = int(random_state) if isinstance(random_state, Integral) else random_state
         self.X_train = None
         self.y_train = None
         self.tree = None
@@ -455,7 +471,9 @@ class MyDecisionTreeClassifier:
         domains = [sorted({row[index] for row in X_train}, key=str) for index in columns]
         rows = [list(row) + [label] for row, label in zip(X_train, y_train)]
         majorities = {}
-        tree = _tdidt(rows, columns, domains, len(rows), majorities)
+        rng = Random(self.random_state) if self.max_features is not None else None
+        tree = _tdidt(rows, columns, domains, len(rows), majorities,
+                      max_features=self.max_features, rng=rng)
         self.X_train = X_train
         self.y_train = y_train
         self.tree = tree
@@ -531,3 +549,74 @@ class MyDecisionTreeClassifier:
         pdf_path.parent.mkdir(parents=True, exist_ok=True)
         dot_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         subprocess.run(["dot", "-Tpdf", "-o", str(pdf_path), str(dot_path)], check=True)
+
+
+class MyRandomForestClassifier:
+    """Train and vote with PA7-style categorical decision trees."""
+
+    def __init__(self, N=None, M=None, F=None, random_state=None):
+        """Set the number of candidates, retained trees, and features per split."""
+        self.N = 100 if N is None else N
+        self.M = 10 if M is None else M
+        self.F = 2 if F is None else F
+        for value in (self.N, self.M, self.F):
+            if not isinstance(value, Integral) or isinstance(value, bool) or value < 1:
+                raise ValueError("N, M, and F must be positive integers.")
+        if self.M > self.N:
+            raise ValueError("M cannot exceed N.")
+        self.random_state = 0 if random_state is None else int(random_state)
+        self.trees = []
+        self.classes_ = None
+        self.accuracies = []
+        self.oob_scores_ = []
+        self.selected_indices_ = []
+
+    def fit(self, X_train, Y_train):
+        """Build N bootstrap trees and keep the M with the best out-of-bag scores."""
+        if len(X_train) == 0 or len(X_train) != len(Y_train):
+            raise ValueError("Training rows and labels must be nonempty and parallel.")
+        width = len(X_train[0])
+        if width == 0 or any(len(row) != width for row in X_train):
+            raise ValueError("Training rows must have the same nonzero number of features.")
+
+        rng = Random(self.random_state)
+        candidates, scores = [], []
+        for _ in range(self.N):
+            X_sample, X_oob, y_sample, y_oob = myevaluation.bootstrap_sample(
+                X_train, Y_train, random_state=rng.getrandbits(32)
+            )
+            tree = MyDecisionTreeClassifier(max_features=self.F, random_state=rng.getrandbits(32))
+            tree.fit(X_sample, y_sample)
+            score = myevaluation.accuracy_score(y_oob, tree.predict(X_oob)) if y_oob else None
+            candidates.append(tree)
+            scores.append(score)
+
+        # A missing score ranks below a measured zero. Ties keep generation order.
+        ranked = sorted(range(self.N), key=lambda i: -1 if scores[i] is None else scores[i],
+                        reverse=True)
+        self.selected_indices_ = ranked[:self.M]
+        self.trees = [candidates[index] for index in self.selected_indices_]
+        self.accuracies = [scores[index] for index in self.selected_indices_]
+        self.oob_scores_ = scores
+        self.classes_ = sorted(dict.fromkeys(Y_train), key=str)
+
+    def predict_proba(self, X_test):
+        """Return each class's fraction of tree votes in classes_ order."""
+        if self.classes_ is None:
+            raise ValueError("Call fit() before predicting.")
+        tree_predictions = [tree.predict(X_test) for tree in self.trees]
+        fractions = []
+        for votes in zip(*tree_predictions):
+            counts = Counter(votes)
+            fractions.append([counts[label] / len(votes) for label in self.classes_])
+        return fractions
+
+    def predict_probability(self, X_test):
+        """Return the vote fractions as a NumPy array for earlier callers."""
+        fractions = self.predict_proba(X_test)
+        return np.asarray(fractions, dtype=float).reshape(-1, len(self.classes_))
+
+    def predict(self, X_test):
+        """Return the majority class, breaking ties in classes_ order."""
+        return [max(zip(self.classes_, row), key=lambda entry: entry[1])[0]
+                for row in self.predict_proba(X_test)]
