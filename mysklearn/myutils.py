@@ -228,12 +228,15 @@ def what_vals_inwhatbins(values, cutoff):
     returns bins(list of lists) given values and cutoff points
     """
     bins = [[] for i in range(len(cutoff)-1)]
+    
+    
     for i in values:
-        for j in range(len(cutoff)-1):
+        for j in range(len(cutoff)-1):    
             if i >= cutoff[j] and i < cutoff[j+1]:
                 bins[j] += [i]
-            if i == cutoff[-1]:
-                bins[-1] += [i]
+
+        if i == cutoff[-1]:
+            bins[-1] += [i]
     return bins
 
 def bin_names(cutoffs):

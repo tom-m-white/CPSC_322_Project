@@ -159,7 +159,7 @@ class MyPyTable:
 
     def remove_rows_with_missing_values(self):
         """Remove rows from the table data that contain a missing value ("NA")."""
-        self.data = [row for row in self.data if "NA" not in row]
+        self.data = [row for row in self.data if '' not in row]
 
     def replace_missing_values_with_column_average(self, col_name):
         """For columns with continuous data, fill missing values in a column
