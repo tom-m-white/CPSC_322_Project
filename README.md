@@ -1,53 +1,39 @@
 # Shot Quality in Rocket League 2v2
 
-Tom and Vincent's CPSC 322 final project studies whether an on-target shot
-scores and whether buildup, score difference, and shooter boost improve prediction.
+Tom White and Vincent, CPSC 322, Fall 2025
 
-## Run the starter
+We predict whether an on-target shot scores using 3,813 shots from 232 recorded
+Rocket League 2v2 matches. The report compares an entropy-based decision tree,
+k-nearest neighbors (kNN), and a custom random forest against a majority-class
+baseline. On held-out matches, kNN had the highest mean goal F1 (0.412), and
+the random forest had the highest mean accuracy (70.0%).
 
-Open a terminal in this directory and run the following commands.
+## Run the project
 
-    python -m pip install -r requirements.txt
-    python -m pytest -q
+Run these commands from the repository root. The notebook reads the included CSV.
 
-Open project_report.ipynb in VS Code or Jupyter and run all cells. Its initial
-code checks the input data and runs a majority-class baseline. Complete the
-remaining narrative sections and experiments as the project progresses.
+```sh
+python -m pip install -r requirements.txt
+python -m pytest -q
+```
 
-To execute the notebook from the terminal, run this from the project directory.
+Open [EDA.ipynb](EDA.ipynb) in Jupyter or VS Code and run all cells. The five
+repetitions for each split protocol and the forest settings up to 2,000 trees
+take a few minutes. The notebook regenerates the result tables in `output/`.
+To execute it from the terminal, run the following command from the repo root.
 
-    python -m jupyter nbconvert --to notebook --execute project_report.ipynb --output project_report.executed.ipynb --output-dir output
-
-The required grading environment is continuumio/anaconda3:2024.06-1.
-Local verification does not establish compatibility with that container.
+```sh
+python -m jupyter nbconvert --to notebook --execute EDA.ipynb --output EDA.executed.ipynb --output-dir output --ExecutePreprocessor.timeout=900
+```
 
 ## Project files
 
-- project_proposal.ipynb contains the original proposal.
-- rocket_league_2v2_shots.csv contains the fixed proposal dataset.
-- project_report.ipynb is the executable starting point for the final report.
-- mysklearn/ contains reused classifiers, evaluation, tables, and plotting.
-- tests/ contains the original PA tests with descriptive filenames.
-- output/ is reserved for experiment tables, predictions, and figures.
-
-## Implementation order
-
-1. Inspect missing values, shot distributions, and feature relationships.
-2. Add reproducible stratified holdout evaluation and a whole-match comparison.
-3. Discretize continuous features for the categorical tree and scale numeric
-   features for kNN, fitting preprocessing on training data.
-4. Write failing random forest tests before implementing each method.
-5. Implement per-node random feature selection, bootstrap training,
-   out-of-bag tree ranking, retention of the best M of N trees, and majority voting.
-6. Compare decision tree, kNN, random forest, and the dummy baseline.
-   Tune N, M, and F with repeated training/validation runs.
-7. Compare feature sets and boost coverage, save results, and finish the report.
-
-The random forest remains to be implemented. The notebook's baseline is fitted
-to all labels as a data sanity check. Report held-out comparisons after adding
-the evaluation pipeline. Boost is missing on many rows, so an initial complete
-feature set can omit boost and later compare it on the covered subset.
-Exclude match_id from predictor inputs and keep it for grouping shots.
+- [project_proposal.ipynb](project_proposal.ipynb) contains the original proposal.
+- [rocket_league_2v2_shots.csv](rocket_league_2v2_shots.csv) contains the input dataset.
+- [EDA.ipynb](EDA.ipynb) is the final report with figures, model comparisons, and conclusions.
+- [mysklearn/](mysklearn/) contains the classifiers, evaluation, table, and plotting code.
+- [tests/](tests/) contains the classifier and evaluation tests, including the forest tests.
+- [Holdout results](output/holdout_summary.csv) and [forest tuning results](output/forest_tuning.csv) report mean scores and pooled confusion counts across repeated splits.
 
 ## Reused code and acknowledgments
 
@@ -57,13 +43,8 @@ Exclude match_id from predictor inputs and keep it for grouping shots.
 - Tom White's PA7 supplies the decision tree and its tests, plus the latest
   myutils.py, myevaluation.py, and mypytable.py.
 - Tom White's PA3 supplies plot_utils.py.
-- mysimplelinearregressor.py is the course-provided dependency used by the
-  copied regression-classifier tests. Its instructor attribution is preserved.
-  Original attribution in other source and test files is preserved as well.
-- The CSV came from the prior RL Stats Tracker project. The proposal documents
-  its extraction and the reused shot-matching and telemetry code.
+- The CSV came from the prior RL Stats Tracker project.
 - [Psyonix Stats API documentation](https://www.rocketleague.com/developer/stats-api?lang=en)
   describes the source events.
 
 The tests use scikit-learn as a reference for evaluation metrics.
-Preserve these acknowledgments and add additional sources used during the project.

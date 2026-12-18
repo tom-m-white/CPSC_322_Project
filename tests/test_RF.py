@@ -6,7 +6,7 @@ from sklearn.preprocessing import LabelBinarizer
 from sklearn.tree import DecisionTreeClassifier as SklearnDecisionTreeClassifier
 
 from mysklearn import myevaluation
-from RF_classifier import MyDecisionTreeClassifier, MyRandomForestClassifier
+from mysklearn.RF_classifier import MyDecisionTreeClassifier, MyRandomForestClassifier
 # from test_decision_tree import INTERVIEW_X, INTERVIEW_Y
 INTERVIEW_X = [
         ["Senior", "Java", "no", "no"],
